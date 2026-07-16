@@ -1,0 +1,192 @@
+{% extends 'todos/base.html' %}
+
+{% block title %}لوحة تحكم إدارة المستخدمين{% endblock %}
+
+{% block content %}
+    <main class="dashboard-container">
+        <!-- Header -->
+        <header class="dashboard-header">
+            <div>
+                <h1 class="title-gradient">دليل المستخدمين</h1>
+                <p class="subtitle">إدارة المدراء، الموظفين، والمستخدمين العاديين</p>
+            </div>
+            <div class="user-info">
+                <span class="username-badge">المالك: {{ user.username }}</span>
+                <a href="{% url 'todos:admin_dashboard' %}" class="link-btn">
+                    لوحة تحكم المهام
+                </a>
+                <a href="{% url 'todos:todo_list' %}" class="link-btn">
+                    القائمة العامة
+                </a>
+                <form method="POST" action="{% url 'todos:user_logout' %}" style="display:inline;" id="logout-form-users">
+                    {% csrf_token %}
+                    <button type="submit" class="link-btn danger" style="cursor: pointer; font-family: inherit;" id="btn-logout-users">
+                        تسجيل الخروج
+                    </button>
+                </form>
+            </div>
+        </header>
+
+        <!-- Stats Overview -->
+        <section class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value" id="stats-superusers">{{ superuser_count }}</div>
+                <div class="stat-label">المدراء الخارقون</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stats-staff">{{ staff_count }}</div>
+                <div class="stat-label">الموظفون</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stats-regular">{{ regular_count }}</div>
+                <div class="stat-label">المستخدمون العاديون</div>
+            </div>
+        </section>
+
+        <!-- Error messages -->
+        {% if error_message %}
+            <div class="alert-error" id="error-message-box">
+                ⚠️ {{ error_message }}
+            </div>
+        {% endif %}
+
+        <!-- Create User Section -->
+        <section class="table-card" style="padding: 30px; margin-bottom: 30px;">
+            <h2 style="font-size: 1.25rem; font-weight: 600; margin-bottom: 20px; color: var(--text-primary);">إنشاء حساب موظف/مدير</h2>
+            <form method="POST" action="{% url 'todos:admin_users' %}" class="todo-form" style="display: flex; flex-direction: column; gap: 15px; margin-bottom: 0;" id="user-creation-form">
+                {% csrf_token %}
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                    <div class="input-container">
+                        <input 
+                            type="text" 
+                            name="username" 
+                            placeholder="اسم المستخدم" 
+                            class="todo-input" 
+                            required
+                            autocomplete="off"
+                            id="create-username"
+                        >
+                    </div>
+                    <div class="input-container">
+                        <input 
+                            type="email" 
+                            name="email" 
+                            placeholder="البريد الإلكتروني" 
+                            class="todo-input"
+                            autocomplete="off"
+                            id="create-email"
+                        >
+                    </div>
+                    <div class="input-container">
+                        <input 
+                            type="password" 
+                            name="password" 
+                            placeholder="كلمة المرور" 
+                            class="todo-input" 
+                            required
+                            id="create-password"
+                        >
+                    </div>
+                    <div class="input-container">
+                        <select name="role" class="todo-input" style="height: 100%; padding-top: 14px; padding-bottom: 14px;" id="create-role">
+                            <option value="staff">موظف</option>
+                            <option value="superuser">مدير خارق / مالك</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn-add" style="align-self: flex-end;" id="btn-submit-user">
+                    إنشاء الحساب
+                </button>
+            </form>
+        </section>
+
+        <!-- Users Table -->
+        <section class="table-card">
+            <table class="dashboard-table" id="users-directory-table">
+                <thead>
+                    <tr>
+                        <th>اسم المستخدم</th>
+                        <th>البريد الإلكتروني</th>
+                        <th>الأدوار</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                        <tr id="user-row-{{ u.id }}">
+                            <td class="todo-title-cell">
+                                <span class="todo-text">{{ u.username }}</span>
+                                {% if u == user %}
+                                    <span style="font-size: 0.75rem; color: #a78bfa; margin-right: 5px;">(أنت)</span>
+                                {% endif %}
+                            </td>
+                            <td class="todo-date-cell">
+                                {% if u.email %}{{ u.email }}{% else %}&mdash;{% endif %}
+                            </td>
+                            <td>
+                                <div style="display: flex; gap: 6px;">
+                                    {% if u.is_superuser %}
+                                        <span class="role-badge superuser">مدير خارق</span>
+                                    {% endif %}
+                                    {% if u.is_staff %}
+                                        <span class="role-badge staff">موظف</span>
+                                    {% else %}
+                                        <span class="role-badge user">مستخدم</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                <div class="actions-cell" style="gap: 10px;">
+                                    <!-- Toggle Staff -->
+                                    <form method="POST" action="{% url 'todos:admin_user_toggle_staff' u.id %}" id="form-toggle-staff-{{ u.id }}">
+                                        {% csrf_token %}
+                                        <button 
+                                            type="submit" 
+                                            class="link-btn" 
+                                            style="padding: 6px 12px; font-size: 0.8rem; border-radius: 8px;"
+                                            {% if u == user %}disabled style="opacity: 0.5; cursor: not-allowed;"{% endif %}
+                                            id="btn-toggle-staff-{{ u.id }}"
+                                        >
+                                            تعديل موظف
+                                        </button>
+                                    </form>
+
+                                    <!-- Toggle Admin (Superuser) -->
+                                    <form method="POST" action="{% url 'todos:admin_user_toggle_superuser' u.id %}" id="form-toggle-admin-{{ u.id }}">
+                                        {% csrf_token %}
+                                        <button 
+                                            type="submit" 
+                                            class="link-btn" 
+                                            style="padding: 6px 12px; font-size: 0.8rem; border-radius: 8px;"
+                                            {% if u == user %}disabled style="opacity: 0.5; cursor: not-allowed;"{% endif %}
+                                            id="btn-toggle-admin-{{ u.id }}"
+                                        >
+                                            تعديل مدير
+                                        </button>
+                                    </form>
+
+                                    <!-- Delete User -->
+                                    <form method="POST" action="{% url 'todos:admin_user_delete' u.id %}" onsubmit="return confirm('هل أنت متأكد من رغبتك في حذف {{ u.username }}؟');" id="form-delete-user-{{ u.id }}">
+                                        {% csrf_token %}
+                                        <button 
+                                            type="submit" 
+                                            class="btn-delete" 
+                                            {% if u == user %}disabled style="opacity: 0.5; cursor: not-allowed;"{% endif %}
+                                            aria-label="حذف المستخدم"
+                                            id="btn-delete-user-{{ u.id }}"
+                                        >
+                                            <svg viewBox="0 0 24 24">
+                                                <polyline points="3 6 5 6 21 6"></polyline>
+                                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                            </svg>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+    </main>
+{% endblock %}
